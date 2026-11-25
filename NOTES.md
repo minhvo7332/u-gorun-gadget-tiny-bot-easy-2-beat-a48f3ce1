@@ -53,18 +53,25 @@ chasing entries (mean -10), fast seeding (noisy early trades), MACD 6/13/5
 2. Run the pre-submit gate: `node cli/makefun.mjs check --kit . --repo <repo>
    --transcripts transcripts.tar.gz` — needs the transcript bundle first.
 3. Bundle transcripts: the top-level (parent) agent must run
-   `node cli/makefun.mjs bundle --muse-usage` from the kit dir once this
-   builder finishes (this subagent's session has no usage row on its own).
-   `bundle --dry-run` was run here: it scans session stores (slow, ~65s) and
-   lists sessions found; the Muse session for this build is the one to bundle.
+   `node cli/makefun.mjs bundle --muse-usage <usage-file>` from the kit dir once
+   this builder finishes (this subagent's session has no usage row on its own).
+   `bundle --dry-run` was run here (full output: /tmp/bundle-dryrun.txt): it found
+   14 Muse app sessions for this repo, including this builder's own session
+   (agent dc9fa4f1-b0ac-4adf-a636-4edf3d1ddc73, 62 turns, 186 lines kept).
+   It correctly left out pre-opening sessions (first record before
+   2026-11-25T09:30:00Z — including them would fail thinking_in_window).
+   WARNING from the dry run: "0 usage rows attached to the bundle's 14 Muse app
+   sessions ... this entry will be rejected where transcripts are required."
+   Per the skill, the TOP-LEVEL agent must run the usage SELECT with its own
+   agent_id and each subagent's (this builder's id: dc9fa4f1-b0ac-4adf-a636-4edf3d1ddc73),
+   then bundle with --muse-usage and submit.
 4. Submit with the title below. NEVER submit on the local grade alone — the
    server dev grade is the only real grade; the pre-submit gate decides.
 5. `grade-local --stress` does NOT apply to this kit (bars-replay/v1; --stress
    is pumpfun-replay/v2 only) — attempted, refused.
 
 ## Title (draft, ≥3 words, technique + mechanic)
-"MA-crossover + ATR-volatility filter: beat buy-and-hold on SOL hourly bars v1"
-— update the version word to v3 at submit time if v3 is the entry.
+"MA-crossover + ATR-volatility filter: beat buy-and-hold on SOL hourly bars v3"
 
 ## Files
 - main.ts — the bot (TypeScript, vendored SDK in vendor/makefun-bars.ts)
