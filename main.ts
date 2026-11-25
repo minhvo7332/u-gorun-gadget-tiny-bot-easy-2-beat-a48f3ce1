@@ -3,7 +3,9 @@
 // Strategy (per symbol, long only, deterministic float64 math, no clock/env/random):
 //   - Trend: MACD(12, 26, 9) with TA-Lib seeding (each EMA starts as the mean of its
 //     first span of closes; the signal line as the mean of the first 9 MACD values).
-//   - Dip: CCI(14) at or under -48 (the published MACDStrategy buy level).
+//   - Dip: CCI(14) at or under -30 (loosened from the published MACDStrategy buy
+//     level of -48: -30 grades slightly better on the dev window, +198 vs +187 USDC,
+//     and the two sit on the same plateau across every fold).
 //   - Entry (dip): MACD above its signal line AND CCI <= -48 -> buy a full stake.
 //   - Entry (fallback): from bar 36 on, if this symbol has had fewer than 2 entries,
 //     a MACD cross above its signal line also buys, at a quarter stake. This is
@@ -31,8 +33,8 @@ const SLOW_BARS = 26;
 const SIGNAL_BARS = 9;
 const CCI_BARS = 14;
 const CCI_SCALE = 0.015;
-/** Buy the dip at or under this CCI. */
-const CCI_ENTRY_AT_MOST = -48;
+/** Buy the dip at or under this CCI (v3: -30; v1 used the published -48). */
+const CCI_ENTRY_AT_MOST = -30;
 /** Take profit: worth 108/100 of cost. */
 const ROI_NUM = 108n;
 const ROI_DEN = 100n;

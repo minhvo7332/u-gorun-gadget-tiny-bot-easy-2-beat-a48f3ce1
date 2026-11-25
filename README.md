@@ -10,7 +10,7 @@ dips in an uptrend and sits in USDC the rest of the time.
 Per symbol, long only:
 
 - **Trend:** MACD(12, 26, 9), TA-Lib seeding.
-- **Entry (dip):** MACD above its signal line **and** CCI(14) ≤ −48 — buy a full stake.
+- **Entry (dip):** MACD above its signal line **and** CCI(14) ≤ −30 — buy a full stake.
 - **Entry (fallback):** from bar 36 on, if a symbol has had fewer than 2 entries, a
   MACD cross above its signal line also buys, at a quarter stake. Insurance for a
   steady rally window where dips never come, so the bot still trades (the guardrail
