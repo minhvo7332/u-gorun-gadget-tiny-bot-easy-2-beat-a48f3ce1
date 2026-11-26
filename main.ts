@@ -3,10 +3,11 @@
 // Strategy (per symbol, long only, deterministic float64 math, no clock/env/random):
 //   - Trend: MACD(12, 26, 9) with TA-Lib seeding (each EMA starts as the mean of its
 //     first span of closes; the signal line as the mean of the first 9 MACD values).
-//   - Dip: CCI(14) at or under -30 (loosened from the published MACDStrategy buy
-//     level of -48: -30 grades slightly better on the dev window, +198 vs +187 USDC,
-//     and the two sit on the same plateau across every fold).
-//   - Entry (dip): MACD above its signal line AND CCI <= -48 -> buy a full stake.
+//   - Dip: RSI(14) at or under 35 — an oversold dip. RSI grades better than the
+//     old CCI dip on the dev window (+272 vs +198 USDC offline, same exits) and
+//     beats buy-and-hold on 5/6 folds with a lower drawdown; thresholds 30/35/40
+//     all clear v3, so 35 sits mid-plateau, not on a knife edge.
+//   - Entry (dip): MACD above its signal line AND RSI <= 35 -> buy a full stake.
 //   - Entry (fallback): from bar 36 on, if this symbol has had fewer than 2 entries,
 //     a MACD cross above its signal line also buys, at a quarter stake. This is
 //     insurance for a steady rally window, where dips never come: it guarantees the
@@ -31,10 +32,9 @@ import { BPS, runBars, type Bar, type BarsState, type BuyInput, type OrderInput,
 const FAST_BARS = 12;
 const SLOW_BARS = 26;
 const SIGNAL_BARS = 9;
-const CCI_BARS = 14;
-const CCI_SCALE = 0.015;
-/** Buy the dip at or under this CCI (v3: -30; v1 used the published -48). */
-const CCI_ENTRY_AT_MOST = -30;
+const RSI_BARS = 14;
+/** Buy the dip at or under this RSI (v4: 35). */
+const RSI_ENTRY_AT_MOST = 35;
 /** Take profit: worth 108/100 of cost. */
 const ROI_NUM = 108n;
 const ROI_DEN = 100n;
@@ -62,8 +62,8 @@ interface Series {
   gap: number | null;
   /** The same after this bar. */
   now: number | null;
-  /** CCI typical prices, last CCI_BARS. */
-  tps: number[];
+  /** Closes, last RSI_BARS + 1 (for RSI). */
+  closes: number[];
   /** ATR true ranges, last ATR_BARS. */
   trs: number[];
   prevClose: number | null;
@@ -83,7 +83,7 @@ function newSeries(): Series {
     fast: { span: FAST_BARS, warm: [], value: null },
     slow: { span: SLOW_BARS, warm: [], value: null },
     signal: { span: SIGNAL_BARS, warm: [], value: null },
-    gap: null, now: null, tps: [], trs: [], prevClose: null, atr: null,
+    gap: null, now: null, closes: [], trs: [], prevClose: null, atr: null,
     entryPx: null, peak: null, entries: 0,
   };
 }
@@ -115,10 +115,9 @@ function push(bar: Bar): Series {
   s.now = s.fast.value !== null && s.slow.value !== null && s.signal.value !== null
     ? (s.fast.value - s.slow.value) - s.signal.value
     : null;
-  // CCI(14) over the typical price.
-  const tp = (h + l + c) / 3;
-  s.tps.push(tp);
-  if (s.tps.length > CCI_BARS) s.tps.shift();
+  // RSI(14) over closes: simple mean of gains/losses over the last 14 changes.
+  s.closes.push(c);
+  if (s.closes.length > RSI_BARS + 1) s.closes.shift();
   // ATR(14) over true ranges.
   const tr = s.prevClose === null
     ? h - l
@@ -130,12 +129,17 @@ function push(bar: Bar): Series {
   return s;
 }
 
-function cci(s: Series): number | null {
-  if (s.tps.length < CCI_BARS) return null;
-  const mean = s.tps.reduce((a, x) => a + x, 0) / CCI_BARS;
-  const mad = s.tps.reduce((a, x) => a + Math.abs(x - mean), 0) / CCI_BARS;
-  if (mad === 0) return 0;
-  return (s.tps[s.tps.length - 1] - mean) / (CCI_SCALE * mad);
+function rsi(s: Series): number | null {
+  if (s.closes.length < RSI_BARS + 1) return null;
+  let gains = 0;
+  let losses = 0;
+  for (let i = 1; i < s.closes.length; i++) {
+    const d = s.closes[i] - s.closes[i - 1];
+    if (d > 0) gains += d;
+    else losses -= d;
+  }
+  if (gains + losses === 0) return 50;
+  return (100 * gains) / (gains + losses);
 }
 
 /** Whether a held position exits on this close. */
@@ -190,8 +194,8 @@ await runBars({
       }
       // Flat: no open position to exit. Entry rules.
       if (s.now === null || s.now <= 0) continue; // MACD must be above its signal line.
-      const cc = cci(s);
-      if (cc !== null && cc <= CCI_ENTRY_AT_MOST) {
+      const r = rsi(s);
+      if (r !== null && r <= RSI_ENTRY_AT_MOST) {
         s.entries += 1;
         buys.push({ symbol, multNum: 1n, multDen: 1n });
       } else if (

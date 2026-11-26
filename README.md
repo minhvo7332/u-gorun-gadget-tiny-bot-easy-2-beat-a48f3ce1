@@ -1,16 +1,16 @@
-# MACD dip-buy + ATR trailing stop — Tiny Bot, Easy $2
+# RSI dip-buy + MACD trend + ATR trailing stop — Tiny Bot, Easy $2
 
 [![make.fun · u-gorun-gadget-tiny-bot-easy-2-beat-a48f3ce1](https://make.fun/badge/u-gorun-gadget-tiny-bot-easy-2-beat-a48f3ce1.svg)](https://make.fun/bounty/u-gorun-gadget-tiny-bot-easy-2-beat-a48f3ce1)
 
 A tiny paper-trading bot for hourly Solana prices that beats buy-and-hold: it buys
-dips in an uptrend and sits in USDC the rest of the time.
+oversold dips in an uptrend and sits in USDC the rest of the time.
 
 ## Strategy
 
 Per symbol, long only:
 
 - **Trend:** MACD(12, 26, 9), TA-Lib seeding.
-- **Entry (dip):** MACD above its signal line **and** CCI(14) ≤ −30 — buy a full stake.
+- **Entry (dip):** MACD above its signal line **and** RSI(14) ≤ 35 — buy a full stake.
 - **Entry (fallback):** from bar 36 on, if a symbol has had fewer than 2 entries, a
   MACD cross above its signal line also buys, at a quarter stake. Insurance for a
   steady rally window where dips never come, so the bot still trades (the guardrail
@@ -39,6 +39,10 @@ From the unpacked kit:
 ```sh
 node cli/makefun.mjs grade-local --kit . --bot <this directory> --driver process
 ```
+
+v4 (HEAD): **+271.81 USDC**, 31 trades, win rate 58.8%, max drawdown 1.23%,
+fees 36.45 USDC, 2x-fees PnL +235.12, 90% interval 80.77–537.97 USDC.
+v3 (CCI dip): +198.15 USDC, 53 trades, DD 1.85%.
 
 ---
 
